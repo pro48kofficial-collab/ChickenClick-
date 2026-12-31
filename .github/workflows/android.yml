@@ -1,0 +1,78 @@
+
+name: ChickenClick APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ChickenClick-2.0.zip'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract ZIP automatically
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir -p source
+          unzip -q ChickenClick-2.0.zip -d source
+          echo "ZIP extracted successfully"
+
+      - name: Find project
+        run: |
+          PROJECT_DIR=$(dirname "$(find source -name package.json -print -quit)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "package.json not found in ZIP"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Install dependencies
+        working-directory: source
+        run: |
+          cd "$PROJECT_DIR"
+          npm install
+
+      - name: Build web game
+        working-directory: source
+        run: |
+          cd "$PROJECT_DIR"
+          npm run build
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build Android APK
+        working-directory: source
+        run: |
+          cd "$PROJECT_DIR"
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChickenClick-2.0-APK
+          path: source/**/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          
