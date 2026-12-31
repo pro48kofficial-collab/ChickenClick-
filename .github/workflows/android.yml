@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -24,31 +24,31 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extract ZIP automatically
+      - name: Extract ZIP
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          mkdir -p source
+          mkdir source
           unzip -q ChickenClick-2.0.zip -d source
-          echo "ZIP extracted successfully"
 
-      - name: Find project
+      - name: Locate project
         run: |
-          PROJECT_DIR=$(dirname "$(find source -name package.json -print -quit)")
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "package.json not found in ZIP"
+          PACKAGE=$(find source -name package.json -type f -print -quit)
+          if [ -z "$PACKAGE" ]; then
+            echo "ERROR: package.json not found"
+            find source -maxdepth 4 -type f
             exit 1
           fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          PROJECT_DIR="$(dirname "$PACKAGE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
 
       - name: Install dependencies
-        working-directory: source
         run: |
           cd "$PROJECT_DIR"
           npm install
 
-      - name: Build web game
-        working-directory: source
+      - name: Build game
         run: |
           cd "$PROJECT_DIR"
           npm run build
@@ -59,8 +59,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Build Android APK
-        working-directory: source
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           npx cap add android
@@ -73,6 +72,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ChickenClick-2.0-APK
-          path: source/**/android/app/build/outputs/apk/debug/app-debug.apk
+          path: '**/android/app/build/outputs/apk/debug/app-debug.apk'
           if-no-files-found: error
           
